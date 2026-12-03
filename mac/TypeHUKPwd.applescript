@@ -1,25 +1,26 @@
 on run {input, parameters}
 	try
-		-- To get the ID of the Item with the HUK Password run: 'op item list'
-		set itemName to "TYPE YOUR OWN 1Password ITEM NAME HERE"
-		set pwdText to do shell script "/opt/homebrew/bin/op --account quantco.1password.eu item get " & quoted form of itemName & " --field password --reveal"
-        set userName to "TYPE YOUR OWN HUK USERNAME HERE"
+		set itemId1Password to readEnv("HUK_1PASSWORD_ITEM_ID")
+		set userName to readEnv("HUK_USERNAME")
+		
+		
+		set pwdText to do shell script "/opt/homebrew/bin/op --account quantco.1password.eu item get " & itemId1Password & " --field password --reveal"
 		set delaySeconds to 0.05
-
-
+		
+		
 		if application "Citrix Viewer" is running then
 			set shouldTypeUserName to false
 			try
-                display dialog "Type user name, as well?" buttons {"No", "Yes"} default button "Yes" cancel button "No"
-                set shouldTypeUserName to true
-            on error number -128
-                -- "No" or Esc: keep shouldTypeUserName false
-            end try
-
+				display dialog "Type user name, as well?" buttons {"No", "Yes"} default button "Yes" cancel button "No"
+				set shouldTypeUserName to true
+			on error number -128
+				-- "No" or Esc: keep shouldTypeUserName false
+			end try
+			
 			tell application "Citrix Viewer" to activate
 			delay 0.2 -- give the window a moment to take focus before typing
-
-			if shouldTypeUserName then 
+			
+			if shouldTypeUserName then
 				typeText(userName, delaySeconds)
 				typeTab(1, delaySeconds)
 			end if
@@ -27,17 +28,19 @@ on run {input, parameters}
 		else if application "Citrix Workspace" is running then
 			tell application "Citrix Workspace" to activate
 			delay 0.2 -- give the window a moment to take focus before typing
-
+			
 			-- Citrix Workspace has three fields (username, one-time-code, and password)
-            typeText(userName, delaySeconds)
+			typeText(userName, delaySeconds)
 			tell application "System Events" to keystroke return
-			typeTab(2, delaySeconds)
+			delay 0.5
+			typeTab(1, delaySeconds)
+			delay 0.5
 			typeText(pwdText, delaySeconds)
 			-- Shift-Tab: step back one field to get to the one-time-code field.
 			tell application "System Events"
 				key code 48 using shift down -- shift-tab
 			end tell
-
+			
 		else
 			error "Neither Citrix Viewer nor Citrix Workspace is running."
 		end if
@@ -67,3 +70,9 @@ on typeTab(tabCount, delaySeconds)
 		end repeat
 	end tell
 end typeTab
+
+on readEnv(varName)
+	set varValue to do shell script "[ -f ~/.hukenv ] && source ~/.hukenv; printf \"%s$" & varName & "\""
+	if varValue is "" then error "Set " & varName & " in the script's environment."
+	return varValue
+end readEnv
